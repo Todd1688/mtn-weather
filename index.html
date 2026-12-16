@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c1424">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="濤濤查詢天氣">
+<meta name="apple-mobile-web-app-title" content="耍廢高手看天氣">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<title>濤濤查詢天氣</title>
+<title>耍廢高手看天氣</title>
 <meta name="claude:search" content="輸入地點與日期，即時抓取 ECMWF、GFS、ICON、JMA 逐時預報，排成深色 App 風的逐時圖卡，顯示氣溫、降雨量與雲量。可加上氣象署百岳 12 小時官方預報，並可存成圖片。">
 <style>
 :root{color-scheme:dark;--bg:#0c1424;--panel:#131d31;--ink:#e8eef8;--mut:#8b9ab3;--line:#22304a;--hi:#1d3456;--acc:#f5c542}
@@ -37,7 +37,7 @@ button.ghost{background:transparent;border-color:#33456a;color:#cfe0ff;font-weig
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 6px 12px}
 .chip{font-size:13px;padding:4px 10px;border-radius:999px;color:#fff}
 .tbl{background:var(--panel);border-radius:16px;padding:8px 4px;overflow-x:auto}
-table{border-collapse:separate;border-spacing:2px;width:100%;table-layout:fixed}
+table{--bs:2px;border-collapse:separate;border-spacing:var(--bs);width:100%;table-layout:fixed}
 th{font-weight:500;font-size:12px;color:var(--mut);padding:0}
 th.g{font-size:14px;color:var(--ink);padding:4px 0 2px;border-bottom:3px solid}
 td{text-align:center;font-size:14px;height:32px;padding:0;border-radius:5px;font-variant-numeric:tabular-nums}
@@ -52,6 +52,25 @@ td.rain{padding:0 4px 0 3px;vertical-align:middle;text-align:left}
 .rb i{display:block;height:100%;border-radius:3px}
 .rw{display:flex;align-items:center;gap:3px}.rbs{flex:1}.rw b{width:2.1em;text-align:right;font-size:11.5px;font-weight:600}
 th.rl{font-size:9.5px;line-height:1.25}
+.lbl{font-size:13px;color:var(--mut)}
+#cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+#cal .wk{font-size:12px;color:var(--mut)}
+#cal button{min-height:46px;padding:2px 0;border-radius:10px;background:#0e1729;border-color:var(--line);font-weight:500;font-size:16px;line-height:1.1}
+#cal button small{display:block;font-size:10px;color:var(--mut);font-weight:400}
+#cal button.in{background:#1d3a6b;border-color:#1d3a6b}
+#cal button.end{background:#2563eb;border-color:#2563eb}
+#cal button.end small,#cal button.in small{color:#cfe0ff}
+#favs:empty,#picks:empty{display:none}
+#favs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#favs button,.favbox button{width:auto;min-height:36px;padding:4px 12px;font-size:14px;font-weight:500;background:#1b2a46;border-color:#33456a;border-radius:999px}
+#favs button.ed{background:transparent;color:var(--mut)}
+.favbox{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.favbox input{flex:1;min-width:8em}
+td.rain{position:relative;padding:0}
+.ra{position:absolute;left:3px;right:2.5em;top:calc(var(--bs) / -2);bottom:calc(var(--bs) / -2)}
+.ra svg{display:block;width:100%;height:100%;overflow:visible}
+td.rain b{position:absolute;right:3px;top:50%;transform:translateY(-50%);font-size:11.5px;font-weight:600}
+footer.ver{text-align:center;font-size:12px;color:var(--mut);margin-top:24px}
 tr.day td{text-align:left;color:var(--acc);font-size:13px;height:26px;padding-left:6px}
 .foot{font-size:11.5px;color:var(--mut);margin:8px 6px 0;line-height:1.5}
 .mEC{color:#5b9bff}.mGFS{color:#f0a04b}.mICON{color:#3ccf8e}.mJMA{color:#c084fc}
@@ -65,35 +84,28 @@ a{color:#8ab4ff}
 #shot{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;overflow:auto;padding:16px;z-index:9}
 #shot img{width:100%;max-width:600px;display:block;margin:8px auto}
 #shot p{color:#fff;text-align:center;margin:4px}
-@media(max-width:460px){td{font-size:12px;height:30px;letter-spacing:-.3px}th{font-size:10.5px}th .l{display:none}th .s{display:inline}.ttl{font-size:28px}.tbl{padding:6px 2px}table{border-spacing:1.5px}}
+@media(max-width:460px){td{font-size:12px;height:30px;letter-spacing:-.3px}th{font-size:10.5px}th .l{display:none}th .s{display:inline}.ttl{font-size:28px}.tbl{padding:6px 2px}table{--bs:1.5px}}
 </style>
 </head>
 <body>
 <main>
-<h1>濤濤查詢天氣</h1>
+<h1>耍廢高手看天氣</h1>
 <form id="f" autocomplete="off">
   <label>地點（百岳名稱、地名，或「緯度,經度」）
     <input id="place" list="peaks" placeholder="例：白姑大山、日月潭、蔵王、24.20,121.11" required>
     <datalist id="peaks"></datalist>
   </label>
+  <div id="favs"></div>
   <div id="picks"></div>
-  <div class="row">
-    <label>開始日期<input id="d1" type="date" required></label>
-    <label>結束日期（單日可留空）<input id="d2" type="date"></label>
-  </div>
-  <div class="row3">
-    <label>從幾點<select id="h1"></select></label>
-    <label>到幾點<select id="h2"></select></label>
-    <label>海拔 m（空白=自動）<input id="elev" inputmode="numeric" placeholder="自動"></label>
-  </div>
-  <label>行程時間標記（選填）
-    <input id="marks" placeholder="例：02 起登, 08 草青池, 09 主峰, 10 下撤">
-  </label>
+  <div class="lbl">日期：先點開始日，再點結束日（只查一天就點一次）</div>
+  <div id="cal"></div>
+  <label>海拔 m（空白＝自動）<input id="elev" inputmode="numeric" placeholder="自動"></label>
   <button id="go" type="submit">查詢最新預報</button>
   <p class="hint">每次按下都重新抓最新資料（Open-Meteo 的 ECMWF／GFS／ICON／JMA）。</p>
 </form>
 <div id="status"></div>
 <div id="out"></div>
+<footer class="ver">耍廢高手看天氣・版本 261216.1</footer>
 </main>
 <div id="shot"><p>長按圖片可儲存（電腦可直接右鍵另存）</p><img id="shotImg" alt="天氣圖卡"><p><button class="ghost" id="shotClose" style="max-width:200px">關閉</button></p></div>
 
@@ -113,17 +125,43 @@ const ymd = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const WK = '日一二三四五六';
 
 $('peaks').innerHTML = PEAKS.map(p => '<option value="'+esc(p[0])+'">').join('');
-for (const s of ['h1','h2']) $(s).innerHTML = Array.from({length:24},(_,i)=>'<option value="'+i+'">'+pad(i)+':00</option>').join('');
 
 // restore last inputs
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('wx-last')||'{}'); } catch(e) {}
 const tmr = new Date(); tmr.setDate(tmr.getDate()+1);
 $('place').value = saved.place || '';
-$('d1').value = saved.d1 && saved.d1 >= ymd(new Date()) ? saved.d1 : ymd(tmr);
-$('d2').value = saved.d2 && saved.d2 >= $('d1').value ? saved.d2 : '';
-$('h1').value = saved.h1 ?? 0; $('h2').value = saved.h2 ?? 20;
-$('elev').value = saved.elev || ''; $('marks').value = saved.marks || '';
+$('elev').value = saved.elev || '';
+// calendar: today .. today+15
+const days = Array.from({length:16},(_,i)=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+i); return d; });
+const inWin = s => s && days.some(d=>ymd(d)===s);
+let sel1 = inWin(saved.d1) ? saved.d1 : ymd(tmr), sel2 = inWin(saved.d2) && saved.d2 >= sel1 ? saved.d2 : sel1, picking = 'start';
+function drawCal(){
+  const lead = days[0].getDay();
+  $('cal').innerHTML = [...WK].map(w=>'<div class="wk">'+w+'</div>').join('') + '<div></div>'.repeat(lead) +
+    days.map((d,i)=>{ const s=ymd(d), c = (s===sel1||s===sel2)?'end':(s>sel1&&s<sel2)?'in':'';
+      const sm = i===0 ? '今天' : (d.getDate()===1||i===1&&lead===6) ? (d.getMonth()+1)+'月' : '';
+      return '<button type="button" data-d="'+s+'" class="'+c+'" aria-pressed="'+(c?'true':'false')+'">'+d.getDate()+'<small>'+(sm||'&nbsp;')+'</small></button>'; }).join('');
+}
+$('cal').onclick = e => { const b = e.target.closest('button[data-d]'); if (!b) return; const s = b.dataset.d;
+  if (picking==='start' || s < sel1) { sel1 = sel2 = s; picking = 'end'; } else { sel2 = s; picking = 'start'; }
+  drawCal(); };
+drawCal();
+// favourites (kept on this phone only)
+let favs = []; try { favs = JSON.parse(localStorage.getItem('wx-favs')||'[]'); } catch(e) {}
+let favEdit = false;
+const saveFavs = () => { try { localStorage.setItem('wx-favs', JSON.stringify(favs)); } catch(e) {} };
+function drawFavs(){
+  if (!favs.length) { $('favs').innerHTML=''; favEdit=false; return; }
+  $('favs').innerHTML = '<span class="lbl">收藏</span>' + favs.map((f,i)=>'<button type="button" data-i="'+i+'">'+esc(f.name)+(favEdit?'　✕':'')+'</button>').join('') +
+    '<button type="button" class="ed" data-ed="1">'+(favEdit?'完成':'編輯')+'</button>';
+}
+$('favs').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ed) { favEdit = !favEdit; drawFavs(); return; }
+  const i = +b.dataset.i;
+  if (favEdit) { favs.splice(i,1); saveFavs(); drawFavs(); return; }
+  const f = favs[i]; $('place').value = f.name; $('elev').value = f.elev ?? ''; $('picks').innerHTML=''; run(); };
+drawFavs();
 let chosen = saved.chosen || null; // {name,lat,lon,elev,tz,cwa}
 $('place').addEventListener('input', () => { chosen = null; $('picks').innerHTML=''; });
 
@@ -139,6 +177,7 @@ async function resolvePlace(q){
   q = q.trim();
   const m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
   if (m) return {name:q, lat:+m[1], lon:+m[2]};
+  const fv = favs.find(f => f.name === q); if (fv) return {...fv};
   const pk = PEAKS.find(p => p[0] === q) || PEAKS.find(p => p[0].replace('山','') === q.replace('山',''));
   if (pk) return {name:pk[0], lat:pk[1], lon:pk[2], cwa:pk[3]};
   if (chosen && chosen.name === q) return chosen;
@@ -201,11 +240,10 @@ let last = null;
 
 async function run(){
   const q = $('place').value.trim();
-  let d1 = $('d1').value, d2 = $('d2').value || d1;
+  const d1 = sel1, d2 = sel2 || sel1;
   if (!q || !d1) return;
-  if (d2 < d1) [d1,d2] = [d2,d1];
-  const h1 = +$('h1').value, h2 = +$('h2').value;
-  try { localStorage.setItem('wx-last', JSON.stringify({place:q,d1:$('d1').value,d2:$('d2').value,h1,h2,elev:$('elev').value,marks:$('marks').value,chosen})); } catch(e) {}
+  const h1 = 0, h2 = 23;
+  try { localStorage.setItem('wx-last', JSON.stringify({place:q,d1,d2,elev:$('elev').value,chosen})); } catch(e) {}
   $('go').disabled = true; $('out').innerHTML=''; status('查詢地點…');
   try {
     const loc = await resolvePlace(q);
@@ -224,7 +262,7 @@ async function run(){
       '&hourly=temperature_2m,precipitation,cloud_cover,wind_gusts_10m&models='+MODELS.map(m=>m.k).join(',')+
       '&timezone='+encodeURIComponent(loc.tz && !loc.cwa ? loc.tz : (loc.cwa ? 'Asia/Taipei' : 'auto'))+'&start_date='+d1+'&end_date='+d2;
     const [fc, runs] = await Promise.all([getJSON(url), modelRuns()]);
-    last = {loc, elev, elevSrc, fc, runs, d1, d2, h1, h2, url, marks: parseMarks($('marks').value), at:new Date()};
+    last = {loc, elev, elevSrc, fc, runs, d1, d2, h1, h2, url, marks: {}, at:new Date()};
     render(last);
     status('');
   } catch(e) {
@@ -263,11 +301,17 @@ function render(L){
     let tr = '<tr'+(mk?' class="key"':'')+'><td class="h">'+pad(hr)+(mk?'<small>'+esc(mk)+'</small>':'')+'</td>';
     cols.forEach((m,j) => { const v = val('temperature_2m',m.k,i);
       tr += (v==null || !native(m,t)) ? naCell(j===0) : cell(v,tCol(v),tInk(v),Math.round(v)).replace('<td','<td'+(j===0?' class="sep"':'')); });
-    { let best = null; const bars = cols.map(m => { const v = val('precipitation',m.k,i);
-        if (v==null || !native(m,t) || v<0.05) return '<div class="rb"></div>';
-        if (!best || v>best.v) best = {v, m};
-        return '<div class="rb"><i style="width:'+Math.max(4, v/pScale*100).toFixed(1)+'%;background:'+m.col+'"></i></div>'; }).join('');
-      tr += '<td class="sep rain" colspan="'+cols.length+'"><div class="rw"><div class="rbs">'+bars+'</div><b'+(best?' style="color:'+best.m.col+'"':'')+'>'+(best?best.v.toFixed(1):'')+'</b></div></td>'; }
+    { let best = null, paths = '';
+      const xs = v => Math.min(Math.max(v,0)/pScale,1)*100;
+      const mid2 = (m,a,b) => { const va = val('precipitation',m.k,a), vb = val('precipitation',m.k,b); return va==null ? xs(vb??0) : vb==null ? xs(va) : xs((va+vb)/2); };
+      cols.forEach(m => { const v = val('precipitation',m.k,i); if (v==null) return;
+        const top = i>0 ? mid2(m,i-1,i) : xs(v), mid = xs(v), bot = i<times.length-1 ? mid2(m,i,i+1) : xs(v);
+        if (native(m,t) && v>=0.05 && (!best || v>best.v)) best = {v, m};
+        if (top<0.5 && mid<0.5 && bot<0.5) return;
+        const f = n => n.toFixed(1);
+        paths += '<path d="M0 0L'+f(top)+' 0L'+f(mid)+' 15L'+f(bot)+' 30L0 30Z" fill="'+m.col+'" fill-opacity=".22"/>'+
+                 '<path d="M'+f(top)+' 0L'+f(mid)+' 15L'+f(bot)+' 30" fill="none" stroke="'+m.col+'" stroke-width="1.6" vector-effect="non-scaling-stroke"/>'; });
+      tr += '<td class="sep rain" colspan="'+cols.length+'"><div class="ra"><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">'+paths+'</svg></div><b'+(best?' style="color:'+best.m.col+'"':'')+'>'+(best?best.v.toFixed(1):'')+'</b></td>'; }
     cols.forEach((m,j) => { const v = val('cloud_cover',m.k,i);
       tr += (v==null || !native(m,t)) ? naCell(j===0) : cell(v,cCol(v),cInk(v),Math.round(v)).replace('<td','<td'+(j===0?' class="sep"':'')); });
     body += tr + '</tr>';
@@ -302,12 +346,13 @@ function render(L){
    '<div class="tbl"><table><colgroup><col style="width:'+(Object.keys(marks).length?'14%':'9%')+'"></colgroup>'+
    '<thead><tr><th></th>'+head('氣溫 °C','#f0a04b')+head('降雨 mm','#55a7ff')+head('雲量 %','#b8c2d4')+'</tr>'+
    '<tr><th></th>'+sub+'<th class="sep rl" colspan="'+cols.length+'">'+cols.map(m=>'<span class="'+m.cls+'">'+m.s+'</span>').join(' ')+'<br>滿格 '+pScale+'・右側為最大值</th>'+sub+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
-   '<div class="foot">氣溫已依海拔 '+(isFinite(L.elev)?Math.round(L.elev)+' m（'+esc(L.elevSrc)+'）':'')+'修正；降雨為該時前 1 小時累積（含雪的水當量），橫條由上到下依序為 EC、GFS、ICON、JMA，滿格長度見表頭，右側數字是該小時最多的模式（同色）。'+
+   '<div class="foot">氣溫已依海拔 '+(isFinite(L.elev)?Math.round(L.elev)+' m（'+esc(L.elevSrc)+'）':'')+'修正；降雨為該時前 1 小時累積（含雪的水當量），降雨區域圖為四個模式色塊疊加（顏色同表頭），橫向越長雨越大，滿格長度見表頭，右側數字是該小時最多的模式（同色）。'+
    'JMA 為 6 小時資料，只顯示原生時次（· 為無資料）；ECMWF、ICON 遠期為 3 小時資料內插。'+
    (missing.length?'本次無資料：'+missing.join('、')+'。':'')+
    '氣象署官方值為山區預報、未必是山頂高度，與上表可能不同。模式間差異大時請以最保守者為準；多模式一致無雨不等於安全。資料：Open-Meteo 開放資料。</div>'+
   '</div>'+
   '<div class="acts"><button id="saveImg" type="button">存成圖片</button><button id="again" class="ghost" type="button">重新抓最新</button></div>'+
+  '<div class="favbox" id="favbox"></div>'+
   (loc.cwa ? '<section class="cwa" id="cwa"><h2>氣象署 百岳 12 小時預報</h2><p class="hint">官方 7 天預報，每 12 小時一段（檔案約 7.5 MB，需要時再載入）。</p><div class="acts" style="grid-template-columns:1fr"><button id="cwaBtn" class="ghost" type="button">載入「'+esc(loc.name)+'」官方預報</button></div><div id="cwaOut"></div></section>' : '')+
   '<div class="links"><a href="https://www.cwa.gov.tw/V8/C/L/Mountain/Mountain.html" target="_blank" rel="noopener">氣象署 登山天氣</a>'+
   '<a href="https://www.cwa.gov.tw/V8/C/W/OBS_Radar.html" target="_blank" rel="noopener">雷達回波</a>'+
@@ -316,8 +361,21 @@ function render(L){
   $('out').innerHTML = html;
   $('again').onclick = run;
   $('saveImg').onclick = saveImg;
+  drawFavBox(L);
   if (loc.cwa) $('cwaBtn').onclick = () => loadCWA(loc, L.d1, L.d2);
   $('out').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function drawFavBox(L){
+  const box = $('favbox'); const {loc} = L;
+  const has = favs.some(f => Math.abs(f.lat-loc.lat)<1e-4 && Math.abs(f.lon-loc.lon)<1e-4);
+  if (has) { box.innerHTML = '<span class="hint">★ 這個地點已在收藏裡</span>'; return; }
+  box.innerHTML = '<input id="favName" maxlength="20" aria-label="收藏名稱" value="'+esc(loc.name)+'"><button type="button" id="favAdd">★ 加入收藏</button>';
+  $('favAdd').onclick = () => { const name = $('favName').value.trim() || loc.name;
+    const ev = parseFloat($('elev').value);
+    favs = favs.filter(f => f.name !== name);
+    favs.push({name, lat:loc.lat, lon:loc.lon, tz:loc.tz, cwa:loc.cwa, elev: isFinite(ev) ? ev : undefined});
+    saveFavs(); drawFavs(); box.innerHTML = '<span class="hint">★ 已收藏為「'+esc(name)+'」，下次在地點欄上方直接點</span>'; };
 }
 
 let h2cP = null;
