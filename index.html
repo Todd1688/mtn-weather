@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1424">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="濤濤查詢天氣">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>濤濤查詢天氣</title>
+<meta name="claude:search" content="輸入地點與日期，即時抓取 ECMWF、GFS、ICON、JMA 逐時預報，排成深色 App 風的逐時圖卡，顯示氣溫、降雨量與雲量。可加上氣象署百岳 12 小時官方預報，並可存成圖片。">
+<style>
+:root{color-scheme:dark;--bg:#0c1424;--panel:#131d31;--ink:#e8eef8;--mut:#8b9ab3;--line:#22304a;--hi:#1d3456;--acc:#f5c542}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+main{max-width:600px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 12px 40px}
+h1{font-size:22px;margin:4px 2px 12px;font-weight:600}
+form{background:var(--panel);border-radius:16px;padding:14px;display:grid;gap:10px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+input,select,button{font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:#0e1729;color:var(--ink);padding:10px 12px;min-height:44px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid #4c8dff;outline-offset:1px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+button{cursor:pointer;background:#2563eb;border-color:#2563eb;font-weight:600}
+button.ghost{background:transparent;border-color:#33456a;color:#cfe0ff;font-weight:500}
+.hint{font-size:13px;color:var(--mut);margin:0}
+#status{margin:12px 2px;font-size:14px;color:var(--mut);min-height:1.5em}
+#status.err{color:#ff8a80}
+#picks{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#picks button{width:auto;background:#1b2a46;border-color:#33456a;font-weight:500;font-size:14px}
+/* card */
+#card{background:var(--bg);padding:16px 4px 10px}
+.ttl{font-size:34px;line-height:1.1;font-weight:600;margin:0 6px}
+.sub{color:#aab6ca;font-size:17px;margin:6px 6px 0}
+.sub2{color:var(--mut);font-size:13px;margin:2px 6px 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 6px 12px}
+.chip{font-size:13px;padding:4px 10px;border-radius:999px;color:#fff}
+.tbl{background:var(--panel);border-radius:16px;padding:8px 4px;overflow-x:auto}
+table{border-collapse:separate;border-spacing:2px;width:100%;table-layout:fixed}
+th{font-weight:500;font-size:12px;color:var(--mut);padding:0}
+th.g{font-size:14px;color:var(--ink);padding:4px 0 2px;border-bottom:3px solid}
+td{text-align:center;font-size:14px;height:32px;padding:0;border-radius:5px;font-variant-numeric:tabular-nums}
+td.h{text-align:left;padding-left:6px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+td.h small{display:block;color:var(--acc);font-size:10.5px;line-height:1.1;overflow:hidden;text-overflow:ellipsis}
+th .s{display:none}
+td.na{color:#4a5873}
+td.sep{border-left:2px solid #2e3d5a}
+tr.key td.h{background:var(--hi)}
+tr.day td{text-align:left;color:var(--acc);font-size:13px;height:26px;padding-left:6px}
+.foot{font-size:11.5px;color:var(--mut);margin:8px 6px 0;line-height:1.5}
+.mEC{color:#5b9bff}.mGFS{color:#f0a04b}.mICON{color:#3ccf8e}.mJMA{color:#c084fc}
+section.cwa{background:var(--panel);border-radius:16px;padding:12px;margin-top:12px}
+section.cwa h2{font-size:16px;margin:0 0 8px}
+.cw{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px;border-top:1px solid var(--line);padding:8px 0}
+.cw b{color:var(--acc);font-weight:500}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.links{font-size:14px;margin-top:14px;display:flex;flex-wrap:wrap;gap:12px}
+a{color:#8ab4ff}
+#shot{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;overflow:auto;padding:16px;z-index:9}
+#shot img{width:100%;max-width:600px;display:block;margin:8px auto}
+#shot p{color:#fff;text-align:center;margin:4px}
+@media(max-width:460px){td{font-size:12px;height:30px;letter-spacing:-.3px}th{font-size:10.5px}th .l{display:none}th .s{display:inline}.ttl{font-size:28px}.tbl{padding:6px 2px}table{border-spacing:1.5px}}
+</style>
+</head>
+<body>
+<main>
+<h1>濤濤查詢天氣</h1>
+<form id="f" autocomplete="off">
+  <label>地點（百岳名稱、地名，或「緯度,經度」）
+    <input id="place" list="peaks" placeholder="例：白姑大山、日月潭、蔵王、24.20,121.11" required>
+    <datalist id="peaks"></datalist>
+  </label>
+  <div id="picks"></div>
+  <div class="row">
+    <label>開始日期<input id="d1" type="date" required></label>
+    <label>結束日期（單日可留空）<input id="d2" type="date"></label>
+  </div>
+  <div class="row3">
+    <label>從幾點<select id="h1"></select></label>
+    <label>到幾點<select id="h2"></select></label>
+    <label>海拔 m（空白=自動）<input id="elev" inputmode="numeric" placeholder="自動"></label>
+  </div>
+  <label>行程時間標記（選填）
+    <input id="marks" placeholder="例：02 起登, 08 草青池, 09 主峰, 10 下撤">
+  </label>
+  <button id="go" type="submit">查詢最新預報</button>
+  <p class="hint">每次按下都重新抓最新資料（Open-Meteo 的 ECMWF／GFS／ICON／JMA）。</p>
+</form>
+<div id="status"></div>
+<div id="out"></div>
+</main>
+<div id="shot"><p>長按圖片可儲存（電腦可直接右鍵另存）</p><img id="shotImg" alt="天氣圖卡"><p><button class="ghost" id="shotClose" style="max-width:200px">關閉</button></p></div>
+
+<script>
+{
+const PEAKS = [["中央尖山",24.31125,121.40989,"D001"],["巴巴山",24.34434,121.43918,"D002"],["南湖大山",24.36175,121.43809,"D003"],["南湖大山南峰",24.34799,121.43388,"D004"],["雪山北峰",24.41493,121.24297,"D052"],["雪山東峰",24.39414,121.28014,"D053"],["頭鷹山",24.35888,121.141,"D054"],["小霸尖山",24.45579,121.25476,"D073"],["品田山",24.42977,121.2672,"D076"],["大劍山",24.34158,121.19384,"D084"],["甘薯峰",24.2824,121.38906,"D085"],["志佳陽大山",24.36524,121.25287,"D090"],["佳陽山",24.30537,121.18463,"D091"],["南湖大山東峰",24.36447,121.45189,"D092"],["閂山",24.25777,121.3214,"D093"],["無明山",24.25811,121.38799,"D095"],["鈴鳴山",24.24437,121.35503,"D096"],["劍山",24.29169,121.17517,"D097"],["南湖北山",24.37688,121.44444,"D005"],["馬比杉山",24.33839,121.48281,"D006"],["審馬陣山",24.37939,121.42427,"D007"],["阿玉山",24.79399,121.60488,"D117"],["盆盆山",24.64702,121.53338,"D118"],["唐穗山",24.60156,121.41513,"D119"],["望洋山",24.51135,121.6164,"D120"],["銅山",24.51109,121.66066,"D121"],["馬望來山",24.67576,121.48983,"D122"],["多加神山",24.38248,121.36908,"D123"],["太魯閣大山",24.07842,121.42405,"D008"],["立霧主山",24.12867,121.45085,"D010"],["安東軍山",23.87416,121.26576,"D012"],["奇萊主山北峰",24.12186,121.33805,"D013"],["奇萊主峰",24.09571,121.32515,"D015"],["帕托魯山",24.10024,121.46433,"D016"],["屏風山",24.15566,121.34238,"D017"],["磐石山",24.10722,121.38,"D019"],["內嶺爾山",23.57841,121.19631,"D024"],["石門山",24.15173,121.28521,"D027"],["合歡山北峰",24.18103,121.29007,"D087"],["羊頭山",24.20921,121.38468,"D089"],["布拉克桑山",23.22507,121.08646,"D098"],["馬西山",23.48447,121.17419,"D099"],["喀西帕南山",23.46713,121.18549,"D100"],["新康山",23.32054,121.14895,"D101"],["白石山",23.90576,121.27155,"D009"],["光頭山",23.935,121.27499,"D011"],["奇萊主山南峰",24.0429,121.28218,"D014"],["能高山南峰",23.96398,121.27356,"D018"],["八通關山",23.48974,121.01403,"D020"],["大水窟山",23.47392,121.04388,"D021"],["干卓萬山",23.87251,121.13468,"D022"],["丹大山",23.59718,121.21259,"D023"],["六順山",23.70284,121.23421,"D025"],["玉山北峰",23.48971,120.96044,"D026"],["合歡山",24.14219,121.27932,"D028"],["合歡山東峰",24.13646,121.28054,"D029"],["秀姑巒山",23.49474,121.0594,"D030"],["卓社大山",23.82486,121.11843,"D031"],["東郡大山",23.62762,121.09278,"D032"],["東巒大山",23.64978,121.08034,"D033"],["牧山",23.86098,121.16148,"D034"],["能高山主峰",23.99336,121.25856,"D037"],["能高北峰",24.0429,121.28218,"D038"],["郡大山",23.58911,120.98154,"D039"],["馬利加南山",23.53248,121.11735,"D040"],["馬博拉斯山",23.51636,121.06721,"D041"],["無雙山",23.59233,121.05587,"D042"],["萬東山西峰",23.85056,121.18538,"D043"],["義西請馬至山",23.5825,121.15642,"D044"],["駒盆山",23.54926,121.0344,"D045"],["西巒大山",23.69466,120.95073,"D046"],["南大水窟山",23.4485,121.05443,"D061"],["達芬尖山",23.43449,121.01607,"D068"],["玉山西峰",23.47195,120.93377,"D081"],["玉山東峰",23.47013,120.96909,"D082"],["玉山前峰",23.47507,120.91796,"D083"],["白姑大山",24.20137,121.10813,"D086"],["合歡山西峰",24.17419,121.25021,"D088"],["畢祿山",24.21485,121.35261,"D094"],["南玉山",23.42734,120.9234,"D035"],["南雙頭山",23.3454,121.0243,"D036"],["三叉山",23.3004,121.0352,"D055"],["小關山",23.14798,120.88248,"D056"],["玉山南峰",23.44928,120.96084,"D057"],["向陽山",23.28491,120.98893,"D058"],["卑南主山",23.04941,120.87617,"D059"],["東小南山",23.4398,120.96533,"D060"],["庫哈諾辛山",23.26208,120.90393,"D062"],["海諾南山",23.18834,120.91311,"D063"],["鹿山",23.45314,120.99026,"D064"],["雲峰",23.34619,120.99415,"D065"],["塔芬山",23.40245,121.03575,"D066"],["塔關山",23.25157,120.93976,"D067"],["轆轆山",23.37824,121.00477,"D069"],["關山",23.22896,120.91357,"D070"],["關山嶺山",23.27133,120.96038,"D071"],["大武山",22.62838,120.76184,"D047"],["大雪山",24.32211,121.12892,"D048"],["中雪山",24.33755,121.08417,"D049"],["火石山",24.37712,121.17395,"D050"],["加利山",24.4643,121.21222,"D051"],["大霸尖山",24.46549,121.25457,"D072"],["雪山",24.38243,121.2309,"D078"],["班山",24.46722,121.19372,"D126"],["馬那邦山",24.38194,120.93106,"D127"],["加里山",24.5096,121.01371,"D128"],["北坑山",24.46684,121.03982,"D129"],["老松山",24.39971,121.05772,"D130"],["東陽山",24.41016,121.10804,"D131"],["佳仁山",24.44458,121.08085,"D132"],["能甲山",24.43259,121.14055,"D133"],["向天湖山",24.56786,121.02681,"D145"],["伊澤山",24.4715,121.24234,"D074"],["池有山",24.4322,121.28499,"D075"],["桃山",24.43502,121.30863,"D077"],["喀拉業山",24.45148,121.3204,"D079"],["霞山",24.6021,121.2207,"D146"],["霞喀羅大山",24.56234,121.20085,"D147"],["虎禮山",24.62067,121.33978,"D148"],["李棟山",24.69588,121.30209,"D149"],["烏來山",24.67231,121.31627,"D150"],["玉山",23.46838,120.95965,"D080"],["大屯山",25.18,121.51,"D102"],["紗帽山",25.15,121.53,"D103"],["劍潭山",25.09,121.52,"D104"],["蟾蜍山",25.00793,121.54367,"D105"],["七星山",25.17,121.55,"D106"],["山豬窟山",25.02,121.61,"D107"],["南港山",25.03,121.58,"D108"],["石尖山",24.97,121.61,"D125"],["五分山",25.06991,121.77874,"D109"],["竹子山",25.22,121.56,"D110"],["磺嘴山",25.18,121.6,"D111"],["大桶山",24.87792,121.56234,"D112"],["波路山",24.79718,121.53599,"D113"],["三貂嶺",25.08342,121.83741,"D114"],["三角崙山",24.85931,121.73243,"D115"],["燦光寮山",25.09331,121.86236,"D116"],["基隆山",25.11,121.85,"D151"],["檜山",24.45569,121.55156,"D124"],["石牛山",24.79244,121.25387,"D134"],["金面山",24.86635,121.34752,"D135"],["夫婦山",24.72725,121.41942,"D136"],["低陸山",24.62939,121.36377,"D137"],["良羽鳥山",24.78618,121.35075,"D138"],["拉拉山",24.73133,121.43265,"D139"],["東眼山",24.81876,121.41625,"D140"],["馬望曾呂山",24.69317,121.34314,"D141"],["插天山",24.75962,121.4164,"D142"],["塔曼山",24.70423,121.46582,"D143"],["十八尖山",24.79191,120.97907,"D144"]];
+const MODELS = [
+  {k:'ecmwf_ifs', n:'EC', s:'EC', cls:'mEC', meta:'ecmwf_ifs', full:'ECMWF IFS 9km'},
+  {k:'gfs_global', n:'GFS', s:'GF', cls:'mGFS', meta:'ncep_gfs013', full:'GFS'},
+  {k:'icon_global', n:'ICON', s:'IC', cls:'mICON', meta:'dwd_icon', full:'ICON Global'},
+  {k:'jma_gsm', n:'JMA', s:'JM', cls:'mJMA', meta:'jma_gsm', full:'JMA GSM'}
+];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const WK = '日一二三四五六';
+
+$('peaks').innerHTML = PEAKS.map(p => '<option value="'+esc(p[0])+'">').join('');
+for (const s of ['h1','h2']) $(s).innerHTML = Array.from({length:24},(_,i)=>'<option value="'+i+'">'+pad(i)+':00</option>').join('');
+
+// restore last inputs
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('wx-last')||'{}'); } catch(e) {}
+const tmr = new Date(); tmr.setDate(tmr.getDate()+1);
+$('place').value = saved.place || '';
+$('d1').value = saved.d1 && saved.d1 >= ymd(new Date()) ? saved.d1 : ymd(tmr);
+$('d2').value = saved.d2 && saved.d2 >= $('d1').value ? saved.d2 : '';
+$('h1').value = saved.h1 ?? 0; $('h2').value = saved.h2 ?? 20;
+$('elev').value = saved.elev || ''; $('marks').value = saved.marks || '';
+let chosen = saved.chosen || null; // {name,lat,lon,elev,tz,cwa}
+$('place').addEventListener('input', () => { chosen = null; $('picks').innerHTML=''; });
+
+function status(t, err){ const s=$('status'); s.textContent=t; s.className=err?'err':''; }
+
+async function getJSON(url){
+  const r = await fetch(url);
+  if (!r.ok) { let m=''; try{ m=(await r.json()).reason||''; }catch(e){} throw new Error('HTTP '+r.status+' '+m); }
+  return r.json();
+}
+
+async function resolvePlace(q){
+  q = q.trim();
+  const m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if (m) return {name:q, lat:+m[1], lon:+m[2]};
+  const pk = PEAKS.find(p => p[0] === q) || PEAKS.find(p => p[0].replace('山','') === q.replace('山',''));
+  if (pk) return {name:pk[0], lat:pk[1], lon:pk[2], cwa:pk[3]};
+  if (chosen && chosen.name === q) return chosen;
+  let res = [];
+  for (const lang of ['zh','ja','en']) {
+    const j = await getJSON('https://geocoding-api.open-meteo.com/v1/search?count=6&language='+lang+'&name='+encodeURIComponent(q));
+    if (j.results && j.results.length) { res = j.results; break; }
+  }
+  if (!res.length) throw new Error('找不到「'+q+'」。可改用較常見的地名，或直接輸入「緯度,經度」。');
+  const list = res.map(r => ({name:r.name, lat:r.latitude, lon:r.longitude, elev:r.elevation, tz:r.timezone,
+    label:[r.name, r.admin2, r.admin1, r.country].filter(Boolean).join('・')+(r.elevation!=null?'（'+Math.round(r.elevation)+' m）':'')}));
+  if (list.length === 1) return list[0];
+  $('picks').innerHTML = '<p class="hint" style="width:100%">有好幾個同名地點，請點一個：</p>' +
+    list.map((p,i)=>'<button type="button" data-i="'+i+'">'+esc(p.label)+'</button>').join('');
+  $('picks').onclick = e => { const b=e.target.closest('button[data-i]'); if(!b) return;
+    chosen = list[+b.dataset.i]; chosen.name = $('place').value.trim(); chosen.label = list[+b.dataset.i].label;
+    $('picks').innerHTML=''; run(); };
+  return null;
+}
+
+function parseMarks(s){
+  const o = {};
+  for (const part of s.split(/[,，、;；]/)) {
+    const m = part.trim().match(/^(\d{1,2})(?::\d\d)?\s*(.*)$/);
+    if (m) o[+m[1]] = m[2].trim() || '★';
+  }
+  return o;
+}
+
+// colour scales
+function tCol(t){
+  const stops=[[-10,'#4b3fd1'],[-4,'#3b6fe0'],[0,'#3aa3e8'],[3,'#36c4d0'],[6,'#4fd59a'],[9,'#b7dc63'],[12,'#f2cf45'],[16,'#f9a53a'],[22,'#f06a3a'],[30,'#d63a3a']];
+  if (t<=stops[0][0]) return stops[0][1];
+  for (let i=1;i<stops.length;i++) if (t<stops[i][0]) return stops[i-1][1];
+  return stops[stops.length-1][1];
+}
+function tInk(t){ return (t>=3 && t<16) ? '#0b1a2b' : '#fff'; }
+function pCol(p){ return p<0.5?'#1f4f86':p<1?'#2268b8':p<2?'#2b86e6':p<5?'#55a7ff':p<10?'#8fc6ff':'#d4e9ff'; }
+function pInk(p){ return p>=5?'#0b1a2b':'#fff'; }
+function cCol(c){ const l=Math.round(28+c*0.5); return 'hsl(216,16%,'+l+'%)'; }
+function cInk(c){ return c>=55?'#0b1a2b':'#e8eef8'; }
+
+async function modelRuns(){
+  const out = {};
+  await Promise.all(MODELS.map(async m => {
+    try { const j = await getJSON('https://api.open-meteo.com/data/'+m.meta+'/static/meta.json');
+      const d = new Date(j.last_run_initialisation_time*1000);
+      out[m.k] = {d, res:j.temporal_resolution_seconds}; } catch(e) {}
+  }));
+  return out;
+}
+
+let last = null;
+
+async function run(){
+  const q = $('place').value.trim();
+  let d1 = $('d1').value, d2 = $('d2').value || d1;
+  if (!q || !d1) return;
+  if (d2 < d1) [d1,d2] = [d2,d1];
+  const h1 = +$('h1').value, h2 = +$('h2').value;
+  try { localStorage.setItem('wx-last', JSON.stringify({place:q,d1:$('d1').value,d2:$('d2').value,h1,h2,elev:$('elev').value,marks:$('marks').value,chosen})); } catch(e) {}
+  $('go').disabled = true; $('out').innerHTML=''; status('查詢地點…');
+  try {
+    const loc = await resolvePlace(q);
+    if (!loc) { status('請選擇地點。'); return; }
+    chosen = loc.cwa ? null : loc;
+    let elev = parseFloat($('elev').value);
+    let elevSrc = '使用者輸入';
+    if (!isFinite(elev)) {
+      status('查詢海拔…');
+      try { const e = await getJSON('https://api.open-meteo.com/v1/elevation?latitude='+loc.lat+'&longitude='+loc.lon); elev = e.elevation[0]; elevSrc='地形模型 90 m 估計'; }
+      catch(e) { elev = loc.elev; elevSrc='地名資料'; }
+    }
+    status('抓取各模式最新預報…');
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude='+loc.lat+'&longitude='+loc.lon+
+      (isFinite(elev)?'&elevation='+elev:'')+
+      '&hourly=temperature_2m,precipitation,cloud_cover,wind_gusts_10m&models='+MODELS.map(m=>m.k).join(',')+
+      '&timezone='+encodeURIComponent(loc.tz && !loc.cwa ? loc.tz : (loc.cwa ? 'Asia/Taipei' : 'auto'))+'&start_date='+d1+'&end_date='+d2;
+    const [fc, runs] = await Promise.all([getJSON(url), modelRuns()]);
+    last = {loc, elev, elevSrc, fc, runs, d1, d2, h1, h2, url, marks: parseMarks($('marks').value), at:new Date()};
+    render(last);
+    status('');
+  } catch(e) {
+    let msg = e.message || String(e);
+    if (/out of allowed range|Parameter 'start_date'|end_date/i.test(msg)) msg = '日期超出預報範圍（約可查今天起 16 天內；JMA 約 11 天、ECMWF 約 15 天）。';
+    else if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) msg = '連不上資料來源，請確認網路後再試。';
+    status(msg, true);
+  } finally { $('go').disabled = false; }
+}
+
+function render(L){
+  const {loc, fc, runs, h1, h2, marks} = L;
+  const H = fc.hourly, times = H.time;
+  const rows = [];
+  times.forEach((t,i) => { const hr = +t.slice(11,13); if (h1<=h2 ? (hr>=h1 && hr<=h2) : (hr>=h1 || hr<=h2)) rows.push(i); });
+  const multi = L.d1 !== L.d2;
+  const val = (v,m,i) => { const a = H[v+'_'+m]; return a ? a[i] : null; };
+  // JMA: 6-hourly native; show only native hours (UTC 00/06/12/18)
+  const offH = Math.round((fc.utc_offset_seconds||0)/3600);
+  const native = (m,t) => {
+    if (m.k !== 'jma_gsm') return true;
+    const hr = +t.slice(11,13); return ((hr - offH) % 6 + 6) % 6 === 0;
+  };
+  const avail = MODELS.filter(m => times.some((_,i)=>val('temperature_2m',m.k,i)!=null));
+  const cols = avail.length ? avail : MODELS;
+  const cell = (v, bg, ink, txt) => '<td style="background:'+bg+';color:'+ink+'">'+txt+'</td>';
+  const naCell = (sep, ch) => '<td class="na'+(sep?' sep':'')+'">'+(ch||'·')+'</td>';
+  let body = '', curDay = '';
+  for (const i of rows) {
+    const t = times[i], day = t.slice(0,10), hr = +t.slice(11,13);
+    if (multi && day !== curDay) { curDay = day; const dd = new Date(day+'T00:00');
+      body += '<tr class="day"><td colspan="'+(1+cols.length*3)+'">'+(dd.getMonth()+1)+'/'+dd.getDate()+'（'+WK[dd.getDay()]+'）</td></tr>'; }
+    const mk = marks[hr];
+    let tr = '<tr'+(mk?' class="key"':'')+'><td class="h">'+pad(hr)+(mk?'<small>'+esc(mk)+'</small>':'')+'</td>';
+    cols.forEach((m,j) => { const v = val('temperature_2m',m.k,i);
+      tr += (v==null || !native(m,t)) ? naCell(j===0) : cell(v,tCol(v),tInk(v),Math.round(v)).replace('<td','<td'+(j===0?' class="sep"':'')); });
+    cols.forEach((m,j) => { const v = val('precipitation',m.k,i);
+      tr += (v==null || !native(m,t)) ? naCell(j===0) : v<0.05 ? naCell(j===0,'–') : cell(v,pCol(v),pInk(v),v.toFixed(1)).replace('<td','<td'+(j===0?' class="sep"':'')); });
+    cols.forEach((m,j) => { const v = val('cloud_cover',m.k,i);
+      tr += (v==null || !native(m,t)) ? naCell(j===0) : cell(v,cCol(v),cInk(v),Math.round(v)).replace('<td','<td'+(j===0?' class="sep"':'')); });
+    body += tr + '</tr>';
+  }
+  // summary chips (within shown hours)
+  const stat = (v,m,f) => { const a = rows.map(i=>val(v,m.k,i)).filter(x=>x!=null); return a.length?f(a):null; };
+  const minT = Math.min(...cols.map(m=>stat('temperature_2m',m,a=>Math.min(...a))).filter(x=>x!=null));
+  const sumP = cols.map(m=>({m, s:stat('precipitation',m,a=>a.reduce((x,y)=>x+y,0))})).filter(x=>x.s!=null);
+  const maxP = sumP.reduce((a,b)=>b.s>a.s?b:a,{s:-1});
+  const wet = sumP.filter(x=>x.s>=0.5).length;
+  const gust = cols.map(m=>({m, g:stat('wind_gusts_10m',m,a=>Math.max(...a))})).filter(x=>x.g!=null);
+  const maxG = gust.reduce((a,b)=>b.g>a.g?b:a,{g:-1});
+  const chips = [];
+  if (isFinite(minT)) chips.push(['最低 '+Math.round(minT)+'°C', minT<=0?'#3b6fe0':'#2f7f8f']);
+  chips.push([wet===0?'各模式幾乎無雨':wet+'/'+sumP.length+' 模式有雨（最多 '+maxP.m.n+' '+maxP.s.toFixed(1)+' mm）', wet===0?'#1f7a4d':wet>=sumP.length/2?'#9a3b2a':'#8a6a1f']);
+  if (maxG.g>0) chips.push(['最大陣風 '+Math.round(maxG.g)+' km/h（'+maxG.m.n+'）', maxG.g>=60?'#9a3b2a':maxG.g>=40?'#8a6a1f':'#2f4f7f']);
+
+  const dd1 = new Date(L.d1+'T00:00'), dd2 = new Date(L.d2+'T00:00');
+  const dlabel = d => (d.getMonth()+1)+'/'+d.getDate()+'（'+WK[d.getDay()]+'）';
+  const runTxt = cols.map(m => { const r = runs[m.k]; if(!r) return m.n+' 起報時間未提供';
+    return m.n+' '+(r.d.getUTCMonth()+1)+'/'+r.d.getUTCDate()+' '+pad(r.d.getUTCHours())+'Z'; }).join(' · ');
+  const missing = MODELS.filter(m=>!cols.includes(m)).map(m=>m.n);
+  const head = (g, col) => '<th class="g" colspan="'+cols.length+'" style="border-color:'+col+'">'+g+'</th>';
+  const sub = cols.map((m,j)=>'<th class="'+m.cls+'"><span class="l">'+m.n+'</span><span class="s">'+m.s+'</span></th>').join('');
+  const now = L.at;
+  const html =
+  '<div id="card">'+
+   '<div class="ttl">'+esc(loc.name)+'</div>'+
+   '<div class="sub">'+(isFinite(L.elev)?Math.round(L.elev).toLocaleString()+' m · ':'')+dlabel(dd1)+(L.d1!==L.d2?'–'+dlabel(dd2):'')+' 逐時預報</div>'+
+   '<div class="sub2">'+esc(runTxt)+'<br>查詢 '+(now.getMonth()+1)+'/'+now.getDate()+' '+pad(now.getHours())+':'+pad(now.getMinutes())+'・格點 '+fc.latitude.toFixed(3)+', '+fc.longitude.toFixed(3)+'</div>'+
+   '<div class="chips">'+chips.map(c=>'<span class="chip" style="background:'+c[1]+'">'+esc(c[0])+'</span>').join('')+'</div>'+
+   '<div class="tbl"><table><colgroup><col style="width:'+(Object.keys(marks).length?'14%':'9%')+'"></colgroup>'+
+   '<thead><tr><th></th>'+head('氣溫 °C','#f0a04b')+head('降雨 mm','#55a7ff')+head('雲量 %','#b8c2d4')+'</tr>'+
+   '<tr><th></th>'+sub+sub+sub+'</tr></thead><tbody>'+body+'</tbody></table></div>'+
+   '<div class="foot">氣溫已依海拔 '+(isFinite(L.elev)?Math.round(L.elev)+' m（'+esc(L.elevSrc)+'）':'')+'修正；降雨為該時前 1 小時累積（含雪的水當量）。'+
+   'JMA 為 6 小時資料，只顯示原生時次（· 為無資料）；ECMWF、ICON 遠期為 3 小時資料內插。'+
+   (missing.length?'本次無資料：'+missing.join('、')+'。':'')+
+   '氣象署官方值為山區預報、未必是山頂高度，與上表可能不同。模式間差異大時請以最保守者為準；多模式一致無雨不等於安全。資料：Open-Meteo 開放資料。</div>'+
+  '</div>'+
+  '<div class="acts"><button id="saveImg" type="button">存成圖片</button><button id="again" class="ghost" type="button">重新抓最新</button></div>'+
+  (loc.cwa ? '<section class="cwa" id="cwa"><h2>氣象署 百岳 12 小時預報</h2><p class="hint">官方 7 天預報，每 12 小時一段（檔案約 7.5 MB，需要時再載入）。</p><div class="acts" style="grid-template-columns:1fr"><button id="cwaBtn" class="ghost" type="button">載入「'+esc(loc.name)+'」官方預報</button></div><div id="cwaOut"></div></section>' : '')+
+  '<div class="links"><a href="https://www.cwa.gov.tw/V8/C/L/Mountain/Mountain.html" target="_blank" rel="noopener">氣象署 登山天氣</a>'+
+  '<a href="https://www.cwa.gov.tw/V8/C/W/OBS_Radar.html" target="_blank" rel="noopener">雷達回波</a>'+
+  '<a href="https://www.windy.com/'+fc.latitude.toFixed(3)+'/'+fc.longitude.toFixed(3)+'?'+fc.latitude.toFixed(3)+','+fc.longitude.toFixed(3)+',11" target="_blank" rel="noopener">Windy</a>'+
+  '<a href="'+esc(L.url)+'" target="_blank" rel="noopener">原始資料</a></div>';
+  $('out').innerHTML = html;
+  $('again').onclick = run;
+  $('saveImg').onclick = saveImg;
+  if (loc.cwa) $('cwaBtn').onclick = () => loadCWA(loc, L.d1, L.d2);
+  $('out').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+let h2cP = null;
+function loadH2C(){
+  if (window.html2canvas) return Promise.resolve();
+  return h2cP ||= new Promise((ok,no)=>{ const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'; s.onload=ok; s.onerror=()=>{h2cP=null;no(new Error('圖片工具載入失敗'));}; document.head.appendChild(s); });
+}
+async function saveImg(){
+  const b = $('saveImg'); b.disabled = true; b.textContent = '產生中…';
+  try {
+    await loadH2C();
+    const el = $('card');
+    const c = await html2canvas(el, {backgroundColor:'#0c1424', scale: Math.max(2, Math.ceil(1080/el.offsetWidth)), useCORS:true});
+    const url = c.toDataURL('image/png');
+    $('shotImg').src = url; $('shot').style.display = 'block';
+    const a = document.createElement('a');
+    a.href = url; a.download = (last.loc.name+'_'+last.d1.slice(5).replace('-','')+'_天氣圖卡.png');
+    if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) a.click();
+  } catch(e) { status(e.message||String(e), true); }
+  finally { b.disabled = false; b.textContent = '存成圖片'; }
+}
+$('shotClose').onclick = () => { $('shot').style.display = 'none'; };
+
+let cwaCache = null;
+async function loadCWA(loc, d1, d2){
+  const out = $('cwaOut'), btn = $('cwaBtn');
+  btn.disabled = true;
+  try {
+    if (!cwaCache || Date.now()-cwaCache.t > 30*60e3) {
+      const r = await fetch('https://cwaopendata.s3.ap-northeast-1.amazonaws.com/Forecast/F-B0053-033.json', {cache:'no-cache'});
+      if (!r.ok) throw new Error('HTTP '+r.status);
+      const total = +r.headers.get('content-length') || 0;
+      const reader = r.body.getReader(); const parts = []; let got = 0;
+      for(;;){ const {done, value} = await reader.read(); if (done) break; parts.push(value); got += value.length;
+        btn.textContent = '下載中 '+(got/1048576).toFixed(1)+(total?' / '+(total/1048576).toFixed(1):'')+' MB'; }
+      const txt = await new Blob(parts).text();
+      cwaCache = {t:Date.now(), j:JSON.parse(txt)};
+    }
+    const j = cwaCache.j.cwaopendata;
+    const L = j.Dataset.Locations.Location.find(x => x.ParameterSet?.Parameter?.ParameterValue === loc.cwa || x.LocationName === loc.name);
+    if (!L) throw new Error('官方資料中找不到這座山');
+    const el = n => { const m = {}; for (const x of (L.WeatherElement.find(w=>w.ElementName===n)||{Time:[]}).Time) m[x.StartTime] = Object.values(x.ElementValue||{}); return m; };
+    const W = el('天氣現象'), Tn = el('最低溫度'), Tx = el('最高溫度'), Po = el('12小時降雨機率'), Ws = el('風速'), Wd = el('風向'), Ta = el('最低體感溫度');
+    const keys = Object.keys(W).sort();
+    // StartTime like 2026-12-18T18:00:00+08:00 -> compare by Taiwan local date string
+    const segs = keys.filter(k => { const endK = (L.WeatherElement.find(w=>w.ElementName==='天氣現象').Time.find(x=>x.StartTime===k)||{}).EndTime||k;
+      return endK.slice(0,16) > d1+'T00:00' && k.slice(0,10) <= d2; });
+    const v = (m,k,i=0) => { const a = m[k]; const s = a ? a[i] : ''; return (s==null||s===''||s==='-') ? '' : s; };
+    const sent = j.Sent || '';
+    const last = keys[keys.length-1] || '';
+    if (!segs.length) out.innerHTML = '<p class="hint">官方 7 天預報還沒涵蓋這段日期'+(last?'（目前最後一段從 '+esc(last.slice(5,10).replace('-','/'))+' 開始）':'')+'。</p>';
+    else out.innerHTML = (sent?'<p class="hint">發布 '+esc(sent.slice(5,10).replace('-','/')+' '+sent.slice(11,16))+'</p>':'') +
+      segs.map(k => { const hh = +k.slice(11,13);
+        return '<div class="cw"><b>'+esc(+k.slice(5,7)+'/'+(+k.slice(8,10)))+' '+(hh>=6 && hh<18?'白天':'晚上')+'</b><span>'+
+          esc(v(W,k))+'・'+esc(v(Tn,k))+'~'+esc(v(Tx,k))+'°C'+
+          (v(Ta,k)!==''?'（體感最低 '+esc(v(Ta,k))+'°C）':'')+
+          (v(Po,k)!==''?'・降雨機率 '+esc(v(Po,k))+'%':'')+
+          (v(Ws,k,1)!==''?'・'+esc(v(Wd,k))+' '+esc(v(Ws,k,1))+' 級':'')+'</span></div>'; }).join('');
+    btn.textContent = '重新載入官方預報';
+  } catch(e) { out.innerHTML = '<p class="hint" style="color:#ff8a80">官方預報載入失敗：'+esc(e.message||e)+'</p>'; btn.textContent='再試一次'; }
+  finally { btn.disabled = false; }
+}
+
+$('f').addEventListener('submit', e => { e.preventDefault(); run(); });
+}
+</script>
+</body>
+</html>
